@@ -1,0 +1,7 @@
+# kept out of GitHub: Python caches, environments, and the 48 MB JARVIS download (re-downloaded automatically)
+__pycache__/
+*.pyc
+.venv/
+venv/
+data/*.zip
+.streamlit/secrets.toml

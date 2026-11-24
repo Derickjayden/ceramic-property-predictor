@@ -1,0 +1,9 @@
+streamlit
+plotly
+pandas
+numpy
+pymatgen
+jarvis-tools
+ase
+torch
+alignn==2026.11.2
