@@ -85,7 +85,8 @@ For compounds JARVIS already has with a DFT elastic tensor (and no edits), the D
 - Toughness model: H. Niu, S. Niu, A. R. Oganov, *J. Appl. Phys.* 125, 065105 (2019)
 - pymatgen: S. P. Ong et al., *Comput. Mater. Sci.* 68, 314 (2013)
 
-Developed at the University of Texas at El Paso as part of a DFT-guided ceramic discovery project.
+Developed by Derick Bishop at The University of Texas at El Paso (UTEP) as part of a DFT-guided ceramic discovery
+project.
 
 ## License
 The code in this repository is released under the [MIT License](LICENSE). The ALIGNN models and the JARVIS-DFT data
