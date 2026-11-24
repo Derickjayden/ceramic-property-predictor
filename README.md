@@ -9,6 +9,19 @@ compound in the **JARVIS-DFT** database.
 
 ![workflow](https://img.shields.io/badge/structure-%E2%86%92%20ALIGNN%20K%2C%20G%20%E2%86%92%20hardness%20%2B%20toughness-1F7A8C)
 
+## Run it in your browser (GitHub Codespaces, no install)
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/Derickjayden/ceramic-property-predictor?quickstart=1)
+
+1. Click the button above (or **Code → Codespaces → Create codespace on main**).
+2. **First time only:** wait ~10 minutes while it installs the packages and downloads the data and models
+   (you can watch the progress in the terminal at the bottom).
+3. The app opens in a new browser tab. If it doesn't, open the **Ports** tab at the bottom and click the 🌐 globe
+   next to port 8501, or run `streamlit run app.py` in the terminal.
+4. When finished, close the tab; the codespace stops by itself after 30 minutes idle. Reopen it later from
+   **github.com/codespaces** — it starts in seconds because everything is already installed.
+
+Free personal accounts include about 60 hours a month on the 2-core machine this app uses.
+
 ## What you can do
 1. **Load a structure** in one of four ways
    | Source | You give | |

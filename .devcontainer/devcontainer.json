@@ -1,0 +1,26 @@
+{
+  // GitHub Codespaces: Code -> Codespaces -> Create codespace on main.
+  // First start installs everything and downloads the data and models (~10 min); later starts take seconds.
+  "name": "Ceramic Property Predictor",
+  "image": "mcr.microsoft.com/devcontainers/python:1-3.12-bookworm",
+  "hostRequirements": { "cpus": 2, "memory": "8gb" },
+
+  // Once, when the codespace is built: CPU-only PyTorch (no 2 GB GPU download), the app's packages,
+  // then pre-download the JARVIS table and the ALIGNN models so the app opens quickly.
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+
+  // Every time you open the codespace: start the app (it opens in a new browser tab).
+  "postAttachCommand": {
+    "app": "streamlit run app.py --server.headless true --server.port 8501 --server.enableCORS false --server.enableXsrfProtection false"
+  },
+
+  "forwardPorts": [8501],
+  "portsAttributes": {
+    "8501": { "label": "Ceramic Property Predictor", "onAutoForward": "openBrowser" }
+  },
+
+  "customizations": {
+    "codespaces": { "openFiles": ["README.md"] },
+    "vscode": { "extensions": ["ms-python.python"] }
+  }
+}
