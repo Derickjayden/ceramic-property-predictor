@@ -21,4 +21,11 @@ print(f"TiC: hardness {res['H']:.1f} GPa, toughness {res['KIC']:.2f} MPa·m½, "
 
 assert 10 < res["H"] < 35, "hardness outside the expected range for TiC"
 assert 1.5 < res["KIC"] < 4.5, "toughness outside the expected range for TiC"
+
+db = P.all_candidates()
+hits = P.search(db, families=["Boride"], min_h=30, max_ehull=0.01, sort="hardness")
+print(f"search: {len(db):,} candidates; {len(hits)} stable borides with H >= 30 GPa, top {hits.iloc[0]['formula']}")
+assert len(db) > 20000 and len(hits) > 0, "candidate search returned nothing"
+atoms2, _, _ = P.structure_for(str(hits.iloc[0]["jid"]))
+assert atoms2.num_atoms > 0
 print("OK")

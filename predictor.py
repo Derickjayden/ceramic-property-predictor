@@ -68,6 +68,162 @@ def scored_tables():
     return pd.concat([dft, ml], ignore_index=True)
 
 
+# ------------------------------------------------------------------------------------------ candidate database
+# Built-in tables (from the ceramic_discovery_program) + compounds users add from the predictor.
+#   DFT        JARVIS compound, stiffness from the DFT elastic tensor
+#   ALIGNN     JARVIS compound without a tensor, stiffness from ALIGNN
+#   Generated  new compound from an element swap into a known structure (generate_candidates.py)
+#   User-added structures predicted in this app and saved with "Add to database"
+USER_DB = DATA / "user_added.csv"
+USER_STRUCT = DATA / "user_structures"
+SOURCES = ["DFT", "ALIGNN", "Generated", "User-added"]
+FAMILIES = {"Oxide": "O", "Carbide": "C", "Nitride": "N", "Boride": "B"}
+DB_COLUMNS = ["jid", "formula", "spg_symbol", "e_above_hull", "formation_energy_peratom", "optb88vdw_bandgap",
+              "metallic", "density", "vol_per_atom_A3", "K_vrh_GPa", "G_vrh_GPa", "E_GPa", "poisson",
+              "pugh_G_over_B", "hardness_GPa", "toughness_MPa_m05", "stiffness_source", "made_from"]
+
+
+@lru_cache(maxsize=1)
+def builtin_candidates():
+    """DFT + ALIGNN + Generated rows with readable names and element lists (cached; they never change)."""
+    gen = pd.read_csv(DATA / "generated_ceramics.csv")
+    gen["made_from"] = gen["parent_formula"].astype(str) + " " + gen["swap"].astype(str).str.replace("->", " → ")
+    df = pd.concat([scored_tables(), gen], ignore_index=True)
+    return _finish(df)
+
+
+def user_candidates():
+    """Rows saved with 'Add to database' (read fresh each time, so new entries show at once)."""
+    if not USER_DB.exists():
+        return pd.DataFrame(columns=DB_COLUMNS + ["added", "note"])
+    return _finish(pd.read_csv(USER_DB))
+
+
+def all_candidates():
+    return pd.concat([builtin_candidates(), user_candidates()], ignore_index=True)
+
+
+def _finish(df):
+    from naming import chemical_name
+    df = df.copy()
+    if "made_from" not in df:
+        df["made_from"] = ""
+    df["made_from"] = df["made_from"].fillna("")
+    df["metallic"] = df["metallic"].astype(str).str.lower().isin(["true", "1"])
+    df["elements"] = df["formula"].apply(_elements)
+    names = {f: _safe_name(chemical_name, f) for f in df["formula"].unique()}
+    df["name"] = df["formula"].map(names)
+    return df
+
+
+def _elements(formula):
+    from pymatgen.core import Composition
+    try:
+        return tuple(sorted(el.symbol for el in Composition(formula).elements))
+    except Exception:
+        return ()
+
+
+def _safe_name(fn, formula):
+    try:
+        return fn(formula)
+    except Exception:
+        return formula
+
+
+def search(df, families=None, element=None, min_h=None, min_k=None, max_ehull=None, electrical=None,
+           sources=None, sort="hardness"):
+    """Filter and rank candidates (same logic as find_materials.py in the main program)."""
+    out = df
+    if sources:
+        out = out[out["stiffness_source"].isin(sources)]
+    if families:
+        anions = {FAMILIES[f] for f in families}
+        out = out[out["elements"].apply(lambda e: bool(anions & set(e)))]
+    if element:
+        out = out[out["elements"].apply(lambda e: element in e)]
+    if min_h is not None:
+        out = out[out["hardness_GPa"] >= min_h]
+    if min_k is not None:
+        out = out[out["toughness_MPa_m05"] >= min_k]
+    if max_ehull is not None:
+        out = out[out["e_above_hull"] <= max_ehull]
+    if electrical == "insulator":
+        out = out[~out["metallic"]]
+    elif electrical == "metallic":
+        out = out[out["metallic"]]
+    # same compound listed twice (same formula + structure): keep the most stable entry.
+    # User-added rows are always kept: they are the user's own saved predictions.
+    mine = out["stiffness_source"] == "User-added"
+    out = pd.concat([out[~mine].sort_values("e_above_hull").drop_duplicates(["formula", "spg_symbol"]),
+                     out[mine]]).copy()
+    if sort == "toughness":
+        return out.sort_values("toughness_MPa_m05", ascending=False)
+    if sort == "balanced" and len(out):
+        h, k = out["hardness_GPa"], out["toughness_MPa_m05"]
+        out["score"] = ((h - h.min()) / ((h.max() - h.min()) or 1) + (k - k.min()) / ((k.max() - k.min()) or 1)) / 2
+        return out.sort_values("score", ascending=False)
+    return out.sort_values("hardness_GPa", ascending=False)
+
+
+def spacegroup(atoms):
+    from pymatgen.core import Lattice, Structure
+    from pymatgen.symmetry.analyzer import SpacegroupAnalyzer
+    try:
+        s = Structure(Lattice(atoms.lattice_mat), atoms.elements, atoms.frac_coords)
+        return SpacegroupAnalyzer(s, symprec=0.1).get_space_group_symbol()
+    except Exception:
+        return "?"
+
+
+def add_user_entry(res, atoms, origin, note=""):
+    """Save one prediction (dict from predict()) + its structure. Returns the new ID, e.g. USER-0003."""
+    import datetime as dt
+    USER_STRUCT.mkdir(parents=True, exist_ok=True)
+    old = pd.read_csv(USER_DB) if USER_DB.exists() else pd.DataFrame(columns=DB_COLUMNS)
+    used = [int(j.split("-")[1]) for j in old.get("jid", []) if str(j).startswith("USER-")]
+    uid = f"USER-{(max(used) + 1 if used else 1):04d}"
+    row = {"jid": uid, "formula": res["formula"], "spg_symbol": spacegroup(atoms), "e_above_hull": res["e_hull"],
+           "formation_energy_peratom": res["Ef"], "optb88vdw_bandgap": res["gap"], "metallic": res["metallic"],
+           "density": res["density"], "vol_per_atom_A3": res["vol_per_atom"], "K_vrh_GPa": res["K"],
+           "G_vrh_GPa": res["G"], "E_GPa": res["E"], "poisson": res["nu"], "pugh_G_over_B": res["GB"],
+           "hardness_GPa": res["H"], "toughness_MPa_m05": res["KIC"], "stiffness_source": "User-added",
+           "made_from": origin, "added": dt.datetime.now().strftime("%Y-%m-%d %H:%M"), "note": note,
+           "stiffness_model": res["source"]}
+    pd.concat([old, pd.DataFrame([row])], ignore_index=True).to_csv(USER_DB, index=False, float_format="%.5g")
+    cif, _ = structure_files(atoms)
+    (USER_STRUCT / f"{uid}.cif").write_text(cif, encoding="utf-8")
+    return uid
+
+
+def remove_user_entry(uid):
+    if USER_DB.exists():
+        old = pd.read_csv(USER_DB)
+        old[old["jid"] != uid].to_csv(USER_DB, index=False, float_format="%.5g")
+    f = USER_STRUCT / f"{uid}.cif"
+    if f.exists():
+        f.unlink()
+
+
+@lru_cache(maxsize=1)
+def _generated_structures():
+    return json.loads((DATA / "generated_structures.json").read_text())
+
+
+def structure_for(jid):
+    """(atoms, jarvis_row or None, origin text) for any candidate ID, to open it in the predictor."""
+    from jarvis.core.atoms import Atoms
+    if jid.startswith("JVASP"):
+        atoms, row = from_jarvis(jid)
+        return atoms, row, f"JARVIS {jid} ({row['spg_symbol']}), DFT-relaxed"
+    if jid.startswith("GEN"):
+        return Atoms.from_dict(_generated_structures()[jid]), None, f"generated compound {jid} (relaxed by ALIGNN-FF)"
+    if jid.startswith("USER"):
+        cif = (USER_STRUCT / f"{jid}.cif").read_bytes()
+        return read_structure_file(f"{jid}.cif", cif), None, f"your saved compound {jid}"
+    raise KeyError(jid)
+
+
 def known_structures(formula):
     """All JARVIS entries with this reduced formula, most stable first."""
     from pymatgen.core import Composition

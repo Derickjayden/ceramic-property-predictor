@@ -5,3 +5,6 @@ __pycache__/
 venv/
 data/*.zip
 .streamlit/secrets.toml
+# each user's own saved predictions stay on their machine / codespace
+data/user_added.csv
+data/user_structures/

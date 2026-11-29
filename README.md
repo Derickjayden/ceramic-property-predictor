@@ -23,6 +23,9 @@ compound in the **JARVIS-DFT** database.
 Free personal accounts include about 60 hours a month on the 2-core machine this app uses.
 
 ## What you can do
+The app has two pages (switch between them in the left sidebar).
+
+### Page 1 · Predict a structure
 1. **Load a structure** in one of four ways
    | Source | You give | |
    |---|---|---|
@@ -41,6 +44,30 @@ Free personal accounts include about 60 hours a month on the 2-core machine this
 **Outputs:** hardness (GPa and HV), fracture toughness K_IC, energy above hull, band gap / metallic flag, bulk, shear
 and Young's modulus, Poisson's ratio, Pugh ratio G/B, density, a hardness-vs-toughness map against ~7,800 stable
 ceramics, a 3D view, and CSV / CIF / POSCAR downloads.
+
+4. **Add to your database**: one click saves the prediction (with an optional note) as a `USER-####` entry, so it
+   shows up on the Search page next to the built-in ceramics.
+
+### Page 2 · Search candidates
+Searches ~22,900 ceramics, plus anything you have added:
+
+| Source | Count | Stiffness from |
+|---|---|---|
+| DFT | 5,042 | DFT elastic tensor (JARVIS), the most reliable |
+| ALIGNN | 17,059 | ALIGNN, for JARVIS compounds without a tensor |
+| Generated | 785 | new compounds made by element swaps into known ceramics |
+| User-added | yours | predictions you saved on page 1 |
+
+- **Filter** by ceramic family (oxide, carbide, nitride, boride), an element it must contain, minimum hardness,
+  minimum fracture toughness, stability (energy above hull), electrical type and source.
+- **Sort** by hardness, toughness, or a balance of both.
+- See the matches on a hardness-vs-toughness map (with alumina and SiC for reference) and in a table.
+- **Click a row** to open that structure in the predictor (to check, edit or re-predict it); your own entries can
+  also be removed from there.
+- Download all matches as CSV.
+
+Your saved entries live in `data/user_added.csv` and `data/user_structures/` on your own computer or codespace and
+are not uploaded to GitHub.
 
 ## Install and run
 Python 3.10–3.12 recommended.
@@ -85,10 +112,13 @@ For compounds JARVIS already has with a DFT elastic tensor (and no edits), the D
 ## Files
 | File | What it is |
 |---|---|
-| `app.py` | web interface (Streamlit) |
-| `predictor.py` | engine: structures, editing, relaxation, ALIGNN, formulas, hull |
+| `app.py` | web interface entry point (Streamlit): sidebar and page navigation |
+| `views/predict.py` | page 1: load, edit, predict, add to database |
+| `views/search.py` | page 2: search candidates by hardness, toughness, stability and chemistry |
+| `predictor.py` | engine: structures, editing, relaxation, ALIGNN, formulas, hull, candidate database and search |
+| `naming.py` | common chemical names (e.g. TiB₂ → titanium diboride) |
 | `smoke_test.py` | quick check that everything installs and runs |
-| `data/` | scored ceramic tables for the map (the JARVIS download is cached here, not committed) |
+| `data/` | scored ceramic tables and generated compounds (the JARVIS download and your saved entries stay local) |
 | `run_app.bat` | Windows launcher |
 
 ## Credits
